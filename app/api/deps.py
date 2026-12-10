@@ -1,3 +1,6 @@
+import hmac
+from ipaddress import ip_address
+
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
@@ -43,6 +46,42 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
         raise exception
     return user
 
+def check_rate_limit(key: str, max_requests: int, window_seconds: int) -> None:
+    pipe = redis_client.pipeline()
+    pipe.incr(key)
+    pipe.expire(key, window_seconds, nx=True)
+    count, _ = pipe.execute()
+    if count > max_requests:
+        ttl = redis_client.ttl(key)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many requests. Try again shortly.",
+            headers={"Retry-After": str(ttl if ttl > 0 else window_seconds)},
+        )
+
+
+def limit_guest_links(request: Request) -> None:
+    unavailable = "Guest shortening is temporarily unavailable. Try again shortly."
+    if not settings.GUEST_LINKS_ENABLED:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable)
+
+    if settings.GUEST_TRUST_RENDER_CLIENT_IP:
+        host = request.headers.get("cf-connecting-ip", "")
+    else:
+        host = request.client.host if request.client else ""
+    try:
+        client_ip = ip_address(host)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable) from None
+
+    address = getattr(client_ip, "ipv4_mapped", None) or client_ip
+    client_key = hmac.digest(settings.SECRET_KEY.encode(), address.packed, "sha256").hex()
+    try:
+        check_rate_limit(f"limit:guest:{client_key}", 5, 60)
+    except RedisError:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable) from None
+
+
 def rate_limit(max_requests: int, window_seconds: int):
     def dependency(
         request: Request,
@@ -51,15 +90,8 @@ def rate_limit(max_requests: int, window_seconds: int):
         key = f"limit:{current_user.id}:{request.url.path}"
         
         try:
-            pipe = redis_client.pipeline()
-            pipe.incr(key)
-            pipe.expire(key, window_seconds, nx=True)
-            count, _ = pipe.execute()
+            check_rate_limit(key, max_requests, window_seconds)
         except RedisError:
             return
-        
-        if count > max_requests:
-            ttl = redis_client.ttl(key)
-            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many requests, slow down", headers={"Retry-After": str(ttl if ttl > 0 else window_seconds)})
         
     return dependency

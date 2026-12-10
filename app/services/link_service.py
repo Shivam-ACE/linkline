@@ -4,7 +4,7 @@ from app.core.base62 import encode_id
 from app.models.link import LinkModel
 from app.schemas.link import LinkCreate
 
-def create_link(db: Session, data: LinkCreate, user_id: int):
+def create_link(db: Session, data: LinkCreate, user_id: int | None):
     link = LinkModel(original_url=str(data.original_url), user_id=user_id)
     
     db.add(link)

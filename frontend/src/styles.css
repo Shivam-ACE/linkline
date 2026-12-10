@@ -77,6 +77,11 @@ button:disabled { opacity: 0.63; cursor: wait; }
 .hero-copy p { max-width: 400px; margin-top: 23px; color: var(--muted); font-size: 1.14rem; line-height: 1.6; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 29px; }
 .hero-actions .button { min-height: 47px; padding-inline: 17px; }
+.guest-panel { min-width: 0; }
+.guest-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #eef3ff; }
+.guest-result div { min-width: 0; }
+.guest-result strong { display: block; font-size: 0.8rem; }
+.guest-result a { display: block; color: var(--accent-dark); overflow-wrap: anywhere; }
 .hero-visual { position: relative; isolation: isolate; min-height: 342px; padding: 46px 10% 54px; overflow: hidden; border-radius: 24px; border: 1px solid #dce4ff; background:
   radial-gradient(ellipse at 84% 18%, #f7f9ff, transparent 39%),
   radial-gradient(#a5b7ec 0.85px, transparent 0.85px) 0 0 / 16px 16px,

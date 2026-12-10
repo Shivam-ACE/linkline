@@ -4,6 +4,9 @@ from datetime import datetime
 class LinkCreate(BaseModel):
     original_url: HttpUrl
 
+class GuestLinkResponse(BaseModel):
+    short_code: str
+
 class LinkResponse(BaseModel):
     id: int
     original_url: str

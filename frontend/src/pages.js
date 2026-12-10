@@ -1,19 +1,19 @@
-import { icon } from "./ui.js";
+import { copyButton, icon } from "./ui.js";
 
 export function homePage(signedIn) {
   return `
     <section class="shell hero">
       <div class="hero-copy">
         <h1>Make long links<br class="desktop-break"> <em>short.</em></h1>
-        <p>Turn any web address into a link you can share, then see when people click it.</p>
+        <p>${signedIn ? "Create shareable links and see when people click them." : "Shorten a web address and share it without an account."}</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="${signedIn ? "/dashboard" : "/register"}" data-route>
-            ${signedIn ? "Go to My Links" : "Get started"} ${icon("arrow")}
+          <a class="button ${signedIn ? "button-primary" : "button-secondary"}" href="${signedIn ? "/dashboard" : "/register"}" data-route>
+            ${signedIn ? "Go to My Links" : "Create account"} ${icon("arrow")}
           </a>
           ${signedIn ? "" : '<a class="button button-secondary" href="/login" data-route>Sign in</a>'}
         </div>
       </div>
-      <div class="hero-visual" role="img" aria-label="Dashboard preview with a short link, its destination, and a 24-click activity card">
+      ${signedIn ? `<div class="hero-visual" role="img" aria-label="Dashboard preview with a short link, its destination, and a 24-click activity card">
         <div class="preview-window" aria-hidden="true">
           <div class="preview-top"><i></i><i></i><i></i><span>My Links</span></div>
           <div class="preview-content">
@@ -30,11 +30,27 @@ export function homePage(signedIn) {
           <div><span>Total clicks</span><strong>24</strong></div>
           <div class="preview-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
-      </div>
+      </div>` : `
+      <div class="panel shorten-panel guest-panel">
+        <form id="guest-shorten" novalidate>
+          <label for="guest-url">Destination URL</label>
+          <div class="shorten-field">
+            <input id="guest-url" name="url" type="url" placeholder="https://example.com" required
+              maxlength="2083" autocomplete="url" aria-describedby="guest-error">
+            <button type="submit" class="button button-primary">Shorten URL</button>
+          </div>
+          <p class="message error" id="guest-error" role="alert" hidden></p>
+        </form>
+        <div class="guest-result" hidden>
+          <div><strong>Short link</strong><a id="guest-link"></a></div>
+          ${copyButton()}
+        </div>
+        <p class="message" id="guest-status" role="status"></p>
+      </div>`}
     </section>
     <section class="shell feature-strip" aria-label="What you can do">
       <div><span class="feature-icon">${icon("link")}</span><div><h2>Shorten</h2><p>Create a shareable URL in seconds.</p></div></div>
-      <div><span class="feature-icon">${icon("chart")}</span><div><h2>Track clicks</h2><p>See your link’s total clicks and recent referrers.</p></div></div>
+      <div><span class="feature-icon">${icon("chart")}</span><div><h2>Track clicks</h2><p>${signedIn ? "See your link’s total clicks and recent referrers." : "Sign in to see click analytics for links you create."}</p></div></div>
       <div><span class="feature-icon">${icon("pause")}</span><div><h2>Manage links</h2><p>Deactivate a short link when you’re done with it.</p></div></div>
     </section>`;
 }

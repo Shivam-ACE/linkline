@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends, status, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, rate_limit
+from app.api.deps import get_current_user, limit_guest_links, rate_limit
 
 from app.db.session import get_db
 
 from app.models.user import UserModel
 from app.models.link import LinkModel
 
-from app.schemas.link import LinkCreate, LinkResponse
+from app.schemas.link import GuestLinkResponse, LinkCreate, LinkResponse
 from app.schemas.click import LinkStatsResponse
 
 from app.services.link_service import create_link, get_link_by_id, get_links_by_user, deactivate_link
@@ -17,6 +17,15 @@ from app.services.click_service import get_clicks_for_link
 from app.core.cache import delete_cached_link
 
 link_routes = APIRouter(prefix="/links", tags=["Links"])
+
+@link_routes.post(
+    "/guest",
+    response_model=GuestLinkResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_guest_links)],
+)
+def shorten_guest_link(data: LinkCreate, db: Session = Depends(get_db)):
+    return create_link(db, data, user_id=None)
 
 @link_routes.post("/", response_model=LinkResponse, status_code= status.HTTP_201_CREATED, dependencies=[Depends(rate_limit(10, 60))])
 def shorten_link(data: LinkCreate, db: Session= Depends(get_db), current_user: UserModel= Depends(get_current_user)):

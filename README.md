@@ -1,6 +1,6 @@
 # Linkline
 
-Linkline shortens URLs and shows click analytics. Sign up with an email and password or sign in with Google. From **My Links**, create, copy, and deactivate links, or open **Analytics** to see click counts and visit history.
+Linkline shortens URLs and shows click analytics. Guests can shorten and copy a link from the homepage. Sign in with email and password or Google to create, copy, and deactivate links in **My Links**, or open **Analytics** to see click counts and visit history.
 
 The frontend uses HTML, CSS, and JavaScript modules. FastAPI serves the API and public redirects. PostgreSQL stores users, links, and clicks. Redis caches active links and enforces a limit of 10 creation requests per minute per account.
 
@@ -46,16 +46,21 @@ Open [Linkline](http://127.0.0.1:5173/) or the [interactive API docs](http://127
 | GET | `/auth/me` | Get the signed-in user |
 | POST | `/auth/password/forgot` | Request a password reset link |
 | POST | `/auth/password/reset` | Reset a password |
+| POST | `/links/guest` | Create a short link without signing in |
 | POST | `/links/` | Create a short link |
 | GET | `/links/` | List the signed-in user's links |
 | GET | `/links/{id}/stats` | Get click analytics for a link you own |
 | PATCH | `/links/{id}/deactivate` | Deactivate a link you own |
 | GET | `/{code}` | Redirect to the destination with HTTP 302 |
 
-The interactive API docs also list the Google sign-in and account-linking endpoints. Link management requires a bearer token. A rate-limited request returns HTTP 429 with a `Retry-After` header. Public redirects fall back to PostgreSQL if Redis is unavailable and record clicks in a background task.
+The interactive API docs also list the Google sign-in and account-linking endpoints. Link management requires a bearer token. Guest creation accepts five attempts per IP per minute and returns HTTP 503 if Redis is unavailable. Rate-limited requests return HTTP 429 with a `Retry-After` header. Public redirects fall back to PostgreSQL if Redis is unavailable. Click analytics are recorded for account-owned links.
 
-## Deploy
+## Deploy on Render
 
-1. Run the API with `uvicorn app.main:app --host 0.0.0.0 --port $PORT` on a host that supplies `PORT`, and configure `/health` as the health check. Set the backend environment variables using `.env.example` as a reference.
-2. Set `API_BASE_URL` and `SHORT_LINK_BASE_URL` in `frontend/config.js` to the deployed URLs. Serve `frontend/` as static files and configure a fallback to `index.html` for client-side routes.
-3. Set `FRONTEND_PUBLIC_URL` to the deployed frontend origin and include it in `FRONTEND_ORIGINS` as a JSON array. If Google sign-in is enabled, register that origin's `/auth/google/callback` URL with Google.
+GitHub Actions tests pull requests and pushes to `main` against disposable PostgreSQL and Redis instances and runs a browser smoke test. For the first guest rollout, deploy the API before the homepage.
+
+1. Give Render access to the private repository. On an existing database, apply [the guest link migration](migrations/001_guest_links.sql) to the confirmed production Neon database before deploying the new API. The migration allows an empty owner while retaining existing links. Render Free requires running this step separately. A new database takes its schema from the app on startup.
+2. Reuse the existing API web service to keep the public short-link hostname. Link it to `main` from the repository root. Use `pip install -r requirements.txt` as the build command, `uvicorn app.main:app --host 0.0.0.0 --port $PORT` as the start command, and `/health` as the health check. Keep the Neon and Upstash credentials in Render. Set `GUEST_TRUST_RENDER_CLIENT_IP=true` on the public Render API and verify guest creation and redirects before deploying the homepage.
+3. Create a Static Site linked to `main`. Set the root directory to `frontend`, the build command to `node build.mjs`, and the publish directory to `dist`. Set `LINKLINE_API_URL` to the existing API's HTTPS origin and add a rewrite from `/*` to `/index.html`. Only the public API origin is written into the browser build.
+4. Set `FRONTEND_PUBLIC_URL` to the deployed frontend origin and include it in `FRONTEND_ORIGINS` as a JSON array. If Google sign-in is enabled, register that origin's `/auth/google/callback` URL with Google. Render Free blocks common SMTP ports, so Gmail SMTP requires another hosting or email delivery option.
+5. Test guest shortening, copy, redirects, and sign-in from the published site. Enable **After CI Checks Pass** for both services after the first rollout. If guest creation needs to pause, set `GUEST_LINKS_ENABLED=false`. Keep a guest-aware API deployed so existing guest links can keep redirecting without analytics.

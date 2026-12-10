@@ -2,6 +2,7 @@ import { request } from "./api.js";
 import { renderAnalytics } from "./analytics.js";
 import { beginGoogle, renderAuth, renderForgotPassword, renderGoogleCallback, renderPasswordReset } from "./auth.js";
 import { renderDashboard } from "./dashboard.js";
+import { bindGuestShortener } from "./guest.js";
 import { homePage } from "./pages.js";
 import { errorPanel, escapeHtml, icon } from "./ui.js";
 
@@ -115,6 +116,7 @@ function render(focus = false) {
   document.title = "Linkline — URL Shortener";
   if (currentPath === "/") {
     main.innerHTML = homePage(Boolean(user));
+    if (!user) bindGuestShortener(main, signal);
   } else if (auth) {
     const registering = currentPath === "/register";
     document.title = (registering ? "Create an account" : "Sign in") + " | Linkline";

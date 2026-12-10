@@ -27,13 +27,21 @@ def get_cached_link(code: str):
         return None
 
     try:
-        return json.loads(raw)
+        payload = json.loads(raw)
     except ValueError:
         return None
 
+    if not isinstance(payload, dict) or not isinstance(payload.get("track_clicks"), bool):
+        return None
+    return payload
 
-def cache_link(code: str, link_id: int, original_url: str) -> None:
-    payload = json.dumps({"id": link_id, "original_url": original_url})
+
+def cache_link(code: str, link_id: int, original_url: str, *, track_clicks: bool) -> None:
+    payload = json.dumps({
+        "id": link_id,
+        "original_url": original_url,
+        "track_clicks": track_clicks,
+    })
     try:
         redis_client.setex(_cache_key(code), CACHE_TTL_SECONDS, payload)
     except RedisError:

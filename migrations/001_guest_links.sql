@@ -1,0 +1,4 @@
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+ALTER TABLE links ALTER COLUMN user_id DROP NOT NULL;
+COMMIT;

@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     REDIS_URL: str
     FRONTEND_ORIGINS: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173"]
     FRONTEND_PUBLIC_URL: str = "http://127.0.0.1:5173"
+    GUEST_LINKS_ENABLED: bool = True
+    GUEST_TRUST_RENDER_CLIENT_IP: bool = False
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_SECURITY: Literal["starttls", "tls", "none"] = "starttls"
