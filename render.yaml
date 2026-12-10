@@ -1,5 +1,18 @@
 services:
   - type: web
+    runtime: python
+    name: url-shortener
+    branch: main
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.db.migrate_guest_links && exec uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: GUEST_TRUST_RENDER_CLIENT_IP
+        value: "true"
+  - type: web
     runtime: static
     name: linkline-frontend
     branch: main
