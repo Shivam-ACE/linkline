@@ -1,4 +1,5 @@
 import hmac
+import logging
 from ipaddress import ip_address
 
 from fastapi import Depends, HTTPException, status, Request
@@ -15,6 +16,7 @@ from app.models.user import UserModel
 from app.core.cache import redis_client
 
 scheme = HTTPBearer(auto_error=False)
+logger = logging.getLogger(__name__)
 exception = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="could not validate credentials..", headers={"WWW-Authenticate": "Bearer"})
 
 def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(scheme), db: Session = Depends(get_db)):
@@ -66,19 +68,23 @@ def limit_guest_links(request: Request) -> None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable)
 
     if settings.GUEST_TRUST_RENDER_CLIENT_IP:
-        host = request.headers.get("cf-connecting-ip", "")
+        chain = request.headers.getlist("x-forwarded-for")
+        # Render appends the client address at public ingress.
+        host = chain[-1].rsplit(",", 1)[-1].strip() if chain else ""
     else:
         host = request.client.host if request.client else ""
     try:
         client_ip = ip_address(host)
     except ValueError:
+        logger.warning("Guest rate limit could not determine the client address")
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable) from None
 
     address = getattr(client_ip, "ipv4_mapped", None) or client_ip
     client_key = hmac.digest(settings.SECRET_KEY.encode(), address.packed, "sha256").hex()
     try:
         check_rate_limit(f"limit:guest:{client_key}", 5, 60)
-    except RedisError:
+    except RedisError as error:
+        logger.warning("Guest rate limit could not use Redis (%s)", type(error).__name__)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable) from None
 
 

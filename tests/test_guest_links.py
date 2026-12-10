@@ -89,8 +89,14 @@ def test_render_client_ip_mode_requires_ingress_header(client, monkeypatch):
     monkeypatch.setattr(settings, "GUEST_TRUST_RENDER_CLIENT_IP", True)
     assert client.post("/links/guest", json=DESTINATION).status_code == 503
     address = str(IPv6Address(uuid4().int))
-    response = client.post("/links/guest", json=DESTINATION, headers={"CF-Connecting-IP": address})
-    assert response.status_code == 201
+    for _ in range(5):
+        response = client.post("/links/guest", json=DESTINATION, headers={"X-Forwarded-For": address})
+        assert response.status_code == 201
+    limited = client.post("/links/guest", json=DESTINATION, headers=[
+        ("X-Forwarded-For", "192.0.2.42"),
+        ("X-Forwarded-For", f"192.0.2.43, {address}"),
+    ])
+    assert limited.status_code == 429
 
 
 def test_guest_create_requires_redis_and_existing_redirects_continue(client, monkeypatch):
