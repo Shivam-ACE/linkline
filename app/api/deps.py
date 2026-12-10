@@ -62,18 +62,22 @@ def check_rate_limit(key: str, max_requests: int, window_seconds: int) -> None:
         )
 
 
+def client_address(request: Request) -> str:
+    """The visitor's address as reported by the trusted hosting proxy, or the socket peer."""
+    header = settings.client_ip_header
+    if header:
+        # A proxy may list several addresses; the first is the original client.
+        return request.headers.get(header, "").split(",")[0].strip()
+    return request.client.host if request.client else ""
+
+
 def limit_guest_links(request: Request) -> None:
     unavailable = "Guest shortening is temporarily unavailable. Try again shortly."
     if not settings.GUEST_LINKS_ENABLED:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable)
 
-    if settings.GUEST_TRUST_RENDER_CLIENT_IP:
-        # Render overwrites this header at its public Cloudflare ingress.
-        host = request.headers.get("cf-connecting-ip", "")
-    else:
-        host = request.client.host if request.client else ""
     try:
-        client_ip = ip_address(host)
+        client_ip = ip_address(client_address(request))
     except ValueError:
         logger.warning("Guest rate limit could not determine the client address")
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable) from None

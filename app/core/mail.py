@@ -11,7 +11,7 @@ def mail_configured() -> bool:
 
 
 def send_password_reset_email(recipient: str, token: str) -> None:
-    reset_url = f"{settings.FRONTEND_PUBLIC_URL.rstrip('/')}/reset-password#token={quote(token)}"
+    reset_url = f"{settings.public_url}/reset-password#token={quote(token)}"
     message = EmailMessage()
     message["Subject"] = "Reset your Linkline password"
     message["From"] = settings.SMTP_FROM_EMAIL

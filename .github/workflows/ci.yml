@@ -44,34 +44,25 @@ jobs:
       SECRET_KEY: local-only-linkline-ci-secret-key-12345
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: "5"
-      LINKLINE_API_URL: http://127.0.0.1:8000
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
           cache: pip
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "24"
       - name: Install dependencies
         run: |
           python -m pip install -r requirements.txt pytest httpx playwright
           python -m playwright install --with-deps chromium
-      - name: Build frontend
-        run: node frontend/build.mjs
-      - name: Run API integration tests
-        run: python -m pytest -q tests/test_guest_links.py
+      - name: Run API tests
+        run: python -m pytest -q tests
       - name: Run browser smoke test
         run: |
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > api.log 2>&1 &
           api_pid=$!
-          python -m http.server 5173 --bind 127.0.0.1 --directory frontend/dist > frontend.log 2>&1 &
-          frontend_pid=$!
-          trap 'kill "$api_pid" "$frontend_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
           if ! curl --silent --fail --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health ||
-             ! curl --silent --fail --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:5173/ -o /dev/null ||
              ! python tests/browser_smoke.py; then
-            cat api.log frontend.log
+            cat api.log
             exit 1
           fi

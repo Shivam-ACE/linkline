@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.core.base62 import encode_id
+from app.core.base62 import short_code
 from app.models.link import LinkModel
 from app.schemas.link import LinkCreate
 
@@ -10,7 +10,7 @@ def create_link(db: Session, data: LinkCreate, user_id: int | None):
     db.add(link)
     db.flush()  ### flush() sends the INSERT and assigns the id, but keeps the transaction open — commit() is what makes it permanent
     
-    link.short_code = encode_id(link.id)
+    link.short_code = short_code(link.id)
     
     db.commit()
     db.refresh(link)

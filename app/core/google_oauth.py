@@ -44,22 +44,31 @@ def google_configured() -> bool:
     return bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET)
 
 
-def redirect_uri() -> str:
-    return f"{settings.FRONTEND_PUBLIC_URL.rstrip('/')}/auth/google/callback"
+def redirect_uri(origin: str | None = None) -> str:
+    """The callback on the origin that started sign-in, if allowed, else the public URL.
+
+    Google accepts only redirect URIs registered for the OAuth client, so each origin
+    used for sign-in needs its /auth/google/callback URL registered there.
+    """
+    origin = (origin or "").rstrip("/")
+    base = origin if origin in settings.allowed_origins else settings.public_url
+    return f"{base}/auth/google/callback"
 
 
 def flow_key() -> bytes:
     return hmac.digest(settings.SECRET_KEY.encode(), b"linkline/google-oauth", "sha256")
 
 
-def start_google_flow(user_id: int | None = None) -> dict[str, str]:
+def start_google_flow(user_id: int | None = None, origin: str | None = None) -> dict[str, str]:
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     now = int(time.time())
+    callback = redirect_uri(origin)
     flow = jwt.encode(
         {
+            "redirect_uri": callback,
             "state": state,
             "nonce": nonce,
             "verifier": verifier,
@@ -72,7 +81,7 @@ def start_google_flow(user_id: int | None = None) -> dict[str, str]:
     )
     query = urlencode({
         "client_id": settings.GOOGLE_CLIENT_ID,
-        "redirect_uri": redirect_uri(),
+        "redirect_uri": callback,
         "response_type": "code",
         "scope": "openid email",
         "state": state,
@@ -116,13 +125,13 @@ def read_password_challenge(token: str, action: str) -> dict:
     return claims
 
 
-def fetch_id_token(code: str, verifier: str) -> str:
+def fetch_id_token(code: str, verifier: str, callback: str) -> str:
     body = urlencode({
         "client_id": settings.GOOGLE_CLIENT_ID,
         "client_secret": settings.GOOGLE_CLIENT_SECRET,
         "code": code,
         "code_verifier": verifier,
-        "redirect_uri": redirect_uri(),
+        "redirect_uri": callback,
         "grant_type": "authorization_code",
     }).encode()
     request = Request(TOKEN_URL, data=body, headers={
@@ -155,7 +164,9 @@ def fetch_id_token(code: str, verifier: str) -> str:
 def exchange_google_code(code: str, flow: dict) -> GoogleAccount:
     # OIDC permits relying on the validated TLS connection for an ID token received
     # directly from the token endpoint. The browser can supply only a code and flow.
-    id_token = fetch_id_token(code, flow["verifier"])
+    # The signed flow records the callback used to start sign-in. Flows started
+    # before this field existed used the public URL.
+    id_token = fetch_id_token(code, flow["verifier"], flow.get("redirect_uri") or redirect_uri())
     try:
         claims = jwt.decode(
             id_token, audience=settings.GOOGLE_CLIENT_ID,

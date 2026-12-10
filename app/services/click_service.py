@@ -1,17 +1,24 @@
+import logging
+
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.db.session import LocalSession
 from app.models.click import ClickModel
 
-def record_click(link_id: int, ip_address: str | None, user_agent: str | None, referer: str |None):
-    db = LocalSession()
+logger = logging.getLogger(__name__)
+
+
+def record_click(db: Session, link_id: int, ip_address: str | None, user_agent: str | None, referer: str | None):
+    # Runs inside the request: serverless hosts may stop work scheduled after the response.
+    # A failed insert must not stop the visitor from reaching the destination.
     try:
-        click = ClickModel(link_id= link_id, ip_address = ip_address, user_agent = user_agent, referer = referer)
-        db.add(click)
+        db.add(ClickModel(link_id=link_id, ip_address=ip_address, user_agent=user_agent, referer=referer))
         db.commit()
-    finally:
-        db.close()
-        
+    except SQLAlchemyError as error:
+        db.rollback()
+        logger.warning("Could not record a click for link %s (%s)", link_id, type(error).__name__)
+
+
 def get_clicks_for_link(db: Session, link_id: int):
     return (
         db.query(ClickModel)
