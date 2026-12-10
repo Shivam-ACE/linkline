@@ -68,9 +68,8 @@ def limit_guest_links(request: Request) -> None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=unavailable)
 
     if settings.GUEST_TRUST_RENDER_CLIENT_IP:
-        chain = request.headers.getlist("x-forwarded-for")
-        # Render appends the client address at public ingress.
-        host = chain[-1].rsplit(",", 1)[-1].strip() if chain else ""
+        # Render overwrites this header at its public Cloudflare ingress.
+        host = request.headers.get("cf-connecting-ip", "")
     else:
         host = request.client.host if request.client else ""
     try:
