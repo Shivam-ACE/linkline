@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
@@ -87,17 +87,19 @@ def google_status():
 
 
 @auth_routes.post("/google/start", response_model=GoogleFlowResponse)
-def google_start():
+def google_start(request: Request):
     require_google()
-    return google_oauth.start_google_flow()
+    return google_oauth.start_google_flow(origin=request.headers.get("origin"))
 
 
 @auth_routes.post("/google/password/start", response_model=GoogleFlowResponse)
-def google_password_start(user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)):
+def google_password_start(
+    request: Request, user: UserModel = Depends(get_current_user), db: Session = Depends(get_db),
+):
     require_google()
     if not user_service.google_subject(db, user.id):
         raise HTTPException(409, "Connect your Google account through Continue with Google first.")
-    return google_oauth.start_google_flow(user.id)
+    return google_oauth.start_google_flow(user.id, origin=request.headers.get("origin"))
 
 
 def password_action(action, user, account):

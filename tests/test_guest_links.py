@@ -52,8 +52,8 @@ def test_migration_preserves_existing_owner_and_accepts_guest():
 
 
 def test_guest_link_redirects_without_click_records(client):
-    assert client.post("/links/guest", json={"original_url": "file:///tmp/test"}).status_code == 422
-    response = client.post("/links/guest", json=DESTINATION)
+    assert client.post("/api/links/guest", json={"original_url": "file:///tmp/test"}).status_code == 422
+    response = client.post("/api/links/guest", json=DESTINATION)
     assert response.status_code == 201
     code = response.json()["short_code"]
     cache_key = f"link:{code}"
@@ -76,8 +76,8 @@ def test_guest_link_redirects_without_click_records(client):
 
 def test_guest_quota_cannot_be_changed_by_client_headers_locally(client):
     for _ in range(5):
-        assert client.post("/links/guest", json=DESTINATION).status_code == 201
-    limited = client.post("/links/guest", json=DESTINATION, headers={
+        assert client.post("/api/links/guest", json=DESTINATION).status_code == 201
+    limited = client.post("/api/links/guest", json=DESTINATION, headers={
         "CF-Connecting-IP": "192.0.2.42",
         "X-Forwarded-For": "192.0.2.43",
     })
@@ -85,14 +85,39 @@ def test_guest_quota_cannot_be_changed_by_client_headers_locally(client):
     assert 1 <= int(limited.headers["Retry-After"]) <= 60
 
 
-def test_render_client_ip_mode_requires_ingress_header(client, monkeypatch):
-    monkeypatch.setattr(settings, "GUEST_TRUST_RENDER_CLIENT_IP", True)
-    assert client.post("/links/guest", json=DESTINATION).status_code == 503
+def test_vercel_client_ip_header_sets_the_guest_quota(client, monkeypatch):
+    monkeypatch.setattr(settings, "CLIENT_IP_HEADER", "X-Vercel-Forwarded-For")
+    assert client.post("/api/links/guest", json=DESTINATION).status_code == 503
     address = str(IPv6Address(uuid4().int))
     for _ in range(5):
-        response = client.post("/links/guest", json=DESTINATION, headers={"CF-Connecting-IP": address})
+        response = client.post("/api/links/guest", json=DESTINATION, headers={"X-Vercel-Forwarded-For": address})
         assert response.status_code == 201
-    limited = client.post("/links/guest", json=DESTINATION, headers={
+    other = client.post("/api/links/guest", json=DESTINATION, headers={
+        "X-Vercel-Forwarded-For": str(IPv6Address(uuid4().int)),
+    })
+    assert other.status_code == 201
+    limited = client.post("/api/links/guest", json=DESTINATION, headers={"X-Vercel-Forwarded-For": address})
+    assert limited.status_code == 429
+
+
+def test_app_pages_and_short_links_share_the_root(client):
+    for page in ("/", "/login", "/dashboard", "/auth/google/callback", "/links/12"):
+        response = client.get(page)
+        assert response.status_code == 200
+        assert "<title>Linkline" in response.text
+    assert client.get("/src/app.js").status_code == 200
+    assert client.get("/api/docs").status_code == 200
+    assert client.get("/zzzzzzzz").status_code == 404
+
+
+def test_render_client_ip_mode_requires_ingress_header(client, monkeypatch):
+    monkeypatch.setattr(settings, "GUEST_TRUST_RENDER_CLIENT_IP", True)
+    assert client.post("/api/links/guest", json=DESTINATION).status_code == 503
+    address = str(IPv6Address(uuid4().int))
+    for _ in range(5):
+        response = client.post("/api/links/guest", json=DESTINATION, headers={"CF-Connecting-IP": address})
+        assert response.status_code == 201
+    limited = client.post("/api/links/guest", json=DESTINATION, headers={
         "CF-Connecting-IP": address,
         "X-Forwarded-For": "192.0.2.42",
     })
@@ -100,7 +125,7 @@ def test_render_client_ip_mode_requires_ingress_header(client, monkeypatch):
 
 
 def test_guest_create_requires_redis_and_existing_redirects_continue(client, monkeypatch):
-    created = client.post("/links/guest", json=DESTINATION)
+    created = client.post("/api/links/guest", json=DESTINATION)
     assert created.status_code == 201
 
     def redis_unavailable(*_args, **_kwargs):
@@ -109,27 +134,27 @@ def test_guest_create_requires_redis_and_existing_redirects_continue(client, mon
     monkeypatch.setattr(deps.redis_client, "pipeline", redis_unavailable)
     monkeypatch.setattr(deps.redis_client, "get", redis_unavailable)
     monkeypatch.setattr(deps.redis_client, "setex", redis_unavailable)
-    assert client.post("/links/guest", json=DESTINATION).status_code == 503
+    assert client.post("/api/links/guest", json=DESTINATION).status_code == 503
     assert client.get(f"/{created.json()['short_code']}").status_code == 302
 
 
 def test_signed_in_links_keep_analytics_and_deactivation(client):
-    guest_response = client.post("/links/guest", json=DESTINATION)
+    guest_response = client.post("/api/links/guest", json=DESTINATION)
     assert guest_response.status_code == 201
     credentials = {"email": f"user-{uuid4().hex}@example.com", "password": "linkline-test-password"}
-    assert client.post("/auth/register", json=credentials).status_code == 201
-    login = client.post("/auth/login", json=credentials)
+    assert client.post("/api/auth/register", json=credentials).status_code == 201
+    login = client.post("/api/auth/login", json=credentials)
     assert login.status_code == 200
     auth = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-    owned = client.post("/links/", headers=auth, json=DESTINATION)
+    owned = client.post("/api/links/", headers=auth, json=DESTINATION)
     assert owned.status_code == 201
     link = owned.json()
-    assert [entry["id"] for entry in client.get("/links/", headers=auth).json()] == [link["id"]]
+    assert [entry["id"] for entry in client.get("/api/links/", headers=auth).json()] == [link["id"]]
     assert client.get(f"/{link['short_code']}").status_code == 302
     assert client.get(f"/{link['short_code']}").status_code == 302
-    stats = client.get(f"/links/{link['id']}/stats", headers=auth)
+    stats = client.get(f"/api/links/{link['id']}/stats", headers=auth)
     assert stats.status_code == 200
     assert stats.json()["total_clicks"] == 2
-    assert client.patch(f"/links/{link['id']}/deactivate", headers=auth).status_code == 200
+    assert client.patch(f"/api/links/{link['id']}/deactivate", headers=auth).status_code == 200
     assert client.get(f"/{link['short_code']}").status_code == 404

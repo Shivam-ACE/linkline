@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["cle1"],
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/(login|register|dashboard|verify-email|forgot-password|reset-password)", "destination": "/index.html" },
+    { "source": "/auth/google/callback", "destination": "/index.html" },
+    { "source": "/links/:id(\\d+)", "destination": "/index.html" }
+  ]
+}

@@ -1,0 +1,11 @@
+# Never upload local secrets or tooling from a CLI deploy.
+.env
+.env.*
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.github/
+tests/
+render.yaml

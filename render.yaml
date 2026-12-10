@@ -1,3 +1,5 @@
+# Linkline now runs on Vercel (see vercel.json). This service stays up so short
+# links created on its onrender.com hostname keep redirecting.
 services:
   - type: web
     runtime: python
@@ -12,18 +14,3 @@ services:
     envVars:
       - key: GUEST_TRUST_RENDER_CLIENT_IP
         value: "true"
-  - type: web
-    runtime: static
-    name: linkline-frontend
-    branch: main
-    rootDir: frontend
-    buildCommand: node build.mjs
-    staticPublishPath: ./dist
-    autoDeployTrigger: checksPass
-    envVars:
-      - key: LINKLINE_API_URL
-        value: https://url-shortener-8equ.onrender.com
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html

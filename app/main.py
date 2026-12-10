@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
 from app.db.base import Base
@@ -14,25 +17,48 @@ from app.api.auth import auth_routes
 from app.api.links import link_routes
 from app.api.redirect import redirect_routes
 
+# Client-side routes. vercel.json rewrites the same paths to /index.html on Vercel.
+APP_PAGES = (
+    "/", "/login", "/register", "/dashboard", "/verify-email", "/forgot-password",
+    "/reset-password", "/auth/google/callback", "/links/{link_id:int}",
+)
+FRONTEND_DIR = Path(__file__).resolve().parents[1] / "public"
+
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="URL Shortener", version="1.0.0")
+app = FastAPI(
+    title="Linkline", version="1.1.0",
+    docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json",
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.FRONTEND_ORIGINS,
+    allow_origins=settings.allowed_origins,
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=["Retry-After"],
 )
 
-@app.get("/", include_in_schema=False)
-def root():
-    return RedirectResponse(url="/docs")
-
 @app.api_route("/health", methods=["GET", "HEAD"])
+@app.api_route("/api/health", methods=["GET", "HEAD"], include_in_schema=False)
 def health():
     return {"Status": "200 OK"}
 
-app.include_router(auth_routes)
-app.include_router(link_routes)
+app.include_router(auth_routes, prefix="/api")
+app.include_router(link_routes, prefix="/api")
+
+# Vercel serves public/ from its CDN and leaves it out of the function bundle, so
+# these routes only run where the files exist, such as local development.
+if (FRONTEND_DIR / "index.html").is_file():
+    def index_page():
+        return FileResponse(FRONTEND_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+    def config_script():
+        return FileResponse(FRONTEND_DIR / "config.js", headers={"Cache-Control": "no-cache"})
+
+    for page in APP_PAGES:
+        app.add_api_route(page, index_page, methods=["GET", "HEAD"], include_in_schema=False)
+    app.add_api_route("/config.js", config_script, methods=["GET", "HEAD"], include_in_schema=False)
+    app.mount("/src", StaticFiles(directory=FRONTEND_DIR / "src"), name="frontend")
+
+# Registered last: short codes match any single path segment.
 app.include_router(redirect_routes)
