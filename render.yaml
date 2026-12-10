@@ -1,0 +1,16 @@
+services:
+  - type: web
+    runtime: static
+    name: linkline-frontend
+    branch: main
+    rootDir: frontend
+    buildCommand: node build.mjs
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: LINKLINE_API_URL
+        value: https://url-shortener-8equ.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

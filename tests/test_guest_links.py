@@ -1,7 +1,6 @@
 import json
 import os
 from ipaddress import IPv6Address
-from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -22,6 +21,7 @@ if database.host != "127.0.0.1" or database.database != "linkline_test" or redis
 from app.api import deps
 from app.core.cache import redis_client
 from app.core.config import settings
+from app.db.migrate_guest_links import migrate_guest_links
 from app.db.session import LocalSession, engine
 from app.main import app
 from app.models.click import ClickModel
@@ -38,22 +38,17 @@ def client():
 
 
 def test_migration_preserves_existing_owner_and_accepts_guest():
-    migration = Path("migrations/001_guest_links.sql").read_text(encoding="utf-8")
-    with engine.connect() as connection:
-        postgres = connection.connection.driver_connection
-        postgres.autocommit = True
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        connection.exec_driver_sql("CREATE TEMP TABLE links (id integer, user_id integer NOT NULL)")
         try:
-            with postgres.cursor() as cursor:
-                cursor.execute("CREATE TEMP TABLE links (id integer, user_id integer NOT NULL)")
-                cursor.execute("INSERT INTO pg_temp.links VALUES (1, 42)")
-                cursor.execute(migration)
-                cursor.execute("INSERT INTO pg_temp.links VALUES (2, NULL)")
-                cursor.execute("SELECT * FROM pg_temp.links ORDER BY id")
-                assert cursor.fetchall() == [(1, 42), (2, None)]
-                cursor.execute("DROP TABLE pg_temp.links")
+            connection.exec_driver_sql("INSERT INTO pg_temp.links VALUES (1, 42)")
+            assert migrate_guest_links(connection) is True
+            assert migrate_guest_links(connection) is False
+            connection.exec_driver_sql("INSERT INTO pg_temp.links VALUES (2, NULL)")
+            rows = connection.exec_driver_sql("SELECT * FROM pg_temp.links ORDER BY id").all()
+            assert rows == [(1, 42), (2, None)]
         finally:
-            postgres.rollback()
-            postgres.autocommit = False
+            connection.exec_driver_sql("DROP TABLE pg_temp.links")
 
 
 def test_guest_link_redirects_without_click_records(client):
