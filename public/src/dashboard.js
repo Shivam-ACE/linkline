@@ -1,5 +1,5 @@
 import { request, shortUrl } from "./api.js";
-import { copyButton, copyLink, errorPanel, escapeHtml, formatDate, icon, safeDestination, showMessage } from "./ui.js";
+import { copyButton, copyLink, errorPanel, escapeHtml, formatDate, icon, safeDestination, setBusy, showMessage } from "./ui.js";
 
 function linkRow(link) {
   const address = escapeHtml(shortUrl(link.short_code));
@@ -164,7 +164,7 @@ export function renderDashboard(main, { token, signal, expire, draft }) {
       return;
     }
 
-    submit.disabled = true;
+    setBusy(submit, true, "Shortening…");
     input.readOnly = true;
     input.removeAttribute("aria-invalid");
     showMessage(createError, "");
@@ -188,7 +188,9 @@ export function renderDashboard(main, { token, signal, expire, draft }) {
       }
     } finally {
       input.readOnly = false;
-      if (!limited) submit.disabled = false;
+      setBusy(submit, false);
+      // The rate-limit countdown re-enables the button when it ends.
+      if (limited) submit.disabled = true;
     }
   });
 
