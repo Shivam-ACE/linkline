@@ -19,10 +19,11 @@ def record_click(db: Session, link_id: int, ip_address: str | None, user_agent: 
         logger.warning("Could not record a click for link %s (%s)", link_id, type(error).__name__)
 
 
-def get_clicks_for_link(db: Session, link_id: int):
+def recent_clicks(db: Session, link_id: int, limit: int = 25):
     return (
         db.query(ClickModel)
         .filter(ClickModel.link_id == link_id)
-        .order_by(ClickModel.clicked_at.desc())
+        .order_by(ClickModel.clicked_at.desc(), ClickModel.id.desc())
+        .limit(limit)
         .all()
     )

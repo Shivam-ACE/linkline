@@ -14,3 +14,5 @@ class LinkResponse(BaseModel):
     user_id: int
     is_active: bool
     created_at: datetime
+    click_count: int = 0
+    clicks_7d: int = 0

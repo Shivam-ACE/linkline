@@ -47,3 +47,20 @@ def test_client_ip_header_selection(monkeypatch):
     assert settings.client_ip_header == "x-vercel-forwarded-for"
     monkeypatch.setattr(settings, "GUEST_TRUST_RENDER_CLIENT_IP", True)
     assert settings.client_ip_header == "cf-connecting-ip"
+
+
+def test_click_sources_devices_and_browsers():
+    from app.services.analytics import browser_name, device_type, referrer_source
+
+    iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    edge = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0"
+    tablet = "Mozilla/5.0 (Linux; Android 15; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
+    assert (device_type(iphone), browser_name(iphone)) == ("Mobile", "Safari")
+    assert (device_type(edge), browser_name(edge)) == ("Desktop", "Edge")
+    assert device_type(tablet) == "Tablet"
+    assert device_type("Slackbot-LinkExpanding 1.0") == browser_name("Twitterbot/1.0") == "Bot"
+    assert device_type(None) == browser_name("") == "Unknown"
+    assert referrer_source(None) == "Direct"
+    assert referrer_source("https://www.linkedin.com/feed/") == "linkedin.com"
+    assert referrer_source("android-app://com.slack") == "com.slack"
+    assert referrer_source("not a url") == "Other"
