@@ -115,7 +115,7 @@ def test_vercel_does_not_strip_slashes_the_api_needs():
     # Vercel's trailingSlash: false would redirect /api/links/ to /api/links, and
     # FastAPI would redirect it back, so the browser loops until the request fails.
     config = json.loads((Path(__file__).resolve().parents[1] / "vercel.json").read_text())
-    slash_routes = [route.path for route in app.routes if route.path.startswith("/api/") and route.path.endswith("/")]
+    slash_routes = [path for path in app.openapi()["paths"] if path.startswith("/api/") and path.endswith("/")]
     assert slash_routes, "expected the link collection route to keep its trailing slash"
     assert config.get("trailingSlash") is not False
 
