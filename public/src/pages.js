@@ -5,7 +5,7 @@ export function homePage(signedIn) {
     <section class="shell hero">
       <div class="hero-copy">
         <h1>Make long links<br class="desktop-break"> <em>short.</em></h1>
-        <p>${signedIn ? "Create shareable links and see when people click them." : "Shorten a web address and share it without an account."}</p>
+        <p>${signedIn ? "Shorten a link here. It’s saved to My Links with click analytics." : "Shorten a web address and share it without an account."}</p>
         <div class="hero-actions">
           <a class="button ${signedIn ? "button-primary" : "button-secondary"}" href="${signedIn ? "/dashboard" : "/register"}" data-route>
             ${signedIn ? "Go to My Links" : "Create account"} ${icon("arrow")}
@@ -13,40 +13,25 @@ export function homePage(signedIn) {
           ${signedIn ? "" : '<a class="button button-secondary" href="/login" data-route>Sign in</a>'}
         </div>
       </div>
-      ${signedIn ? `<div class="hero-visual" role="img" aria-label="Dashboard preview with a short link, its destination, and a 24-click activity card">
-        <div class="preview-window" aria-hidden="true">
-          <div class="preview-top"><i></i><i></i><i></i><span>My Links</span></div>
-          <div class="preview-content">
-            <div class="preview-label">Destination URL</div>
-            <div class="preview-input">https://example.com/guides/getting-started</div>
-            <div class="preview-result">
-              <span class="preview-icon">${icon("link")}</span>
-              <div><span>Short link</span><strong>linkline.example/g8</strong></div>
-              <span class="preview-copy">${icon("copy")}</span>
-            </div>
-          </div>
-        </div>
-        <div class="preview-activity" aria-hidden="true">
-          <div><span>Total clicks</span><strong>24</strong></div>
-          <div class="preview-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-      </div>` : `
-      <div class="panel shorten-panel guest-panel">
-        <form id="guest-shorten" novalidate>
-          <label for="guest-url">Destination URL</label>
+      <div class="panel shorten-panel home-panel">
+        <form id="home-shorten" novalidate>
+          <label for="home-url">Destination URL</label>
           <div class="shorten-field">
-            <input id="guest-url" name="url" type="url" placeholder="https://example.com" required
-              maxlength="2083" autocomplete="url" aria-describedby="guest-error">
+            <input id="home-url" name="url" type="url" placeholder="https://example.com" required
+              maxlength="2083" autocomplete="url" spellcheck="false" aria-describedby="home-error">
             <button type="submit" class="button button-primary">Shorten URL</button>
           </div>
-          <p class="message error" id="guest-error" role="alert" hidden></p>
+          <p class="message error" id="home-error" role="alert" hidden></p>
         </form>
-        <div class="guest-result" hidden>
-          <div><strong>Short link</strong><a id="guest-link"></a></div>
-          ${copyButton()}
+        <div class="home-result" hidden>
+          <div><strong>Short link</strong><a id="home-link"></a></div>
+          <div class="home-result-actions">
+            ${copyButton()}
+            ${signedIn ? `<a class="button button-secondary" id="home-analytics" href="/dashboard" data-route>${icon("chart")} Analytics</a>` : ""}
+          </div>
         </div>
-        <p class="message" id="guest-status" role="status"></p>
-      </div>`}
+        <p class="message" id="home-status" role="status"></p>
+      </div>
     </section>
     <section class="shell feature-strip" aria-label="What you can do">
       <div><span class="feature-icon">${icon("link")}</span><div><h2>Shorten</h2><p>Create a shareable URL in seconds.</p></div></div>

@@ -1,15 +1,17 @@
 import { request, shortUrl } from "./api.js";
-import { copyLink, safeDestination, showMessage } from "./ui.js";
+import { copyLink, safeDestination, setBusy, showMessage } from "./ui.js";
 
-export function bindGuestShortener(main, signal) {
-  const form = main.querySelector("#guest-shorten");
+// The homepage form creates a guest link, or an account link with analytics when signed in.
+export function bindHomeShortener(main, { token, signal, expire }) {
+  const form = main.querySelector("#home-shorten");
   const input = form.elements.url;
   const button = form.querySelector("button");
-  const errorMessage = form.querySelector("#guest-error");
-  const result = main.querySelector(".guest-result");
-  const link = result.querySelector("a");
+  const errorMessage = form.querySelector("#home-error");
+  const result = main.querySelector(".home-result");
+  const link = result.querySelector("#home-link");
+  const analytics = result.querySelector("#home-analytics");
   const copy = result.querySelector("[data-copy]");
-  const status = main.querySelector("#guest-status");
+  const status = main.querySelector("#home-status");
 
   input.addEventListener("input", () => {
     input.removeAttribute("aria-invalid");
@@ -32,32 +34,36 @@ export function bindGuestShortener(main, signal) {
     }
 
     result.hidden = true;
-    button.disabled = true;
+    setBusy(button, true, "Shortening…");
     input.readOnly = true;
     status.textContent = "Creating your short link…";
 
     try {
-      const data = await request("/links/guest", {
-        method: "POST", body: { original_url: originalUrl }, signal,
+      const data = await request(token ? "/links/" : "/links/guest", {
+        method: "POST", token, body: { original_url: originalUrl }, signal,
       });
       if (signal.aborted) return;
       link.href = shortUrl(data.short_code);
       link.textContent = link.href;
+      if (analytics) analytics.href = `/links/${data.id}`;
       result.hidden = false;
       status.textContent = "Short link ready.";
     } catch (error) {
       if (signal.aborted) return;
+      if (error.status === 401 && token) return expire(input.value);
       status.textContent = "";
       let message = error.message;
       if (error.status === 429 && Number(error.retryAfter) > 0) {
-        message = `Guest limit reached. Try again in ${error.retryAfter} seconds.`;
+        message = token
+          ? `Too many requests. Try again in ${error.retryAfter} seconds.`
+          : `Guest limit reached. Try again in ${error.retryAfter} seconds.`;
       } else if (error.status === 422) {
         input.setAttribute("aria-invalid", "true");
         message = "Enter a valid web address to shorten.";
       }
       showMessage(errorMessage, message);
     } finally {
-      button.disabled = false;
+      setBusy(button, false);
       input.readOnly = false;
     }
   });

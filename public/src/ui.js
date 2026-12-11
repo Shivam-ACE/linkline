@@ -58,3 +58,24 @@ export function safeDestination(value) {
     return "";
   }
 }
+
+// Shows a spinner and a progress label on a button while a request runs. The
+// button keeps its width so the layout does not jump.
+export function setBusy(button, busy, label = "Working…") {
+  if (busy) {
+    if (button.getAttribute("aria-busy") === "true") return;
+    button.dataset.idleLabel = button.innerHTML;
+    button.style.minWidth = `${button.offsetWidth}px`;
+    button.innerHTML = `<span class="spinner" aria-hidden="true"></span> ${escapeHtml(label)}`;
+    button.setAttribute("aria-busy", "true");
+    button.disabled = true;
+    return;
+  }
+  if (button.getAttribute("aria-busy") === "true") {
+    button.innerHTML = button.dataset.idleLabel;
+    delete button.dataset.idleLabel;
+    button.style.minWidth = "";
+    button.removeAttribute("aria-busy");
+  }
+  button.disabled = false;
+}
