@@ -23,6 +23,7 @@ APP_PAGES = (
     "/reset-password", "/auth/google/callback", "/links/{link_id:int}",
 )
 FRONTEND_DIR = Path(__file__).resolve().parents[1] / "public"
+FRONTEND_FILES = ("config.js", "favicon.svg", "favicon.ico", "apple-touch-icon.png")
 
 Base.metadata.create_all(bind=engine)
 
@@ -52,12 +53,15 @@ if (FRONTEND_DIR / "index.html").is_file():
     def index_page():
         return FileResponse(FRONTEND_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
-    def config_script():
-        return FileResponse(FRONTEND_DIR / "config.js", headers={"Cache-Control": "no-cache"})
+    def frontend_file(name: str):
+        def serve():
+            return FileResponse(FRONTEND_DIR / name, headers={"Cache-Control": "no-cache"})
+        return serve
 
     for page in APP_PAGES:
         app.add_api_route(page, index_page, methods=["GET", "HEAD"], include_in_schema=False)
-    app.add_api_route("/config.js", config_script, methods=["GET", "HEAD"], include_in_schema=False)
+    for name in FRONTEND_FILES:
+        app.add_api_route("/" + name, frontend_file(name), methods=["GET", "HEAD"], include_in_schema=False)
     app.mount("/src", StaticFiles(directory=FRONTEND_DIR / "src"), name="frontend")
 
 @app.api_route("/{path:path}/", methods=["GET", "HEAD"], include_in_schema=False)

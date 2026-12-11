@@ -107,6 +107,10 @@ def test_app_pages_and_short_links_share_the_root(client):
         assert response.status_code == 200
         assert "<title>Linkline" in response.text
     assert client.get("/src/app.js").status_code == 200
+    for name, kind in (("favicon.svg", "image/svg+xml"), ("favicon.ico", "image/"), ("apple-touch-icon.png", "image/png")):
+        response = client.get("/" + name)
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith(kind)
     assert client.get("/api/docs").status_code == 200
     assert client.get("/zzzzzzzz").status_code == 404
 
