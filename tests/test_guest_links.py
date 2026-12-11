@@ -111,6 +111,23 @@ def test_app_pages_and_short_links_share_the_root(client):
     assert client.get("/zzzzzzzz").status_code == 404
 
 
+def test_trailing_slashes_redirect_to_the_page_without_one(client):
+    for path, target in (
+        ("/login/", "/login"),
+        ("/dashboard//", "/dashboard"),
+        ("/links/12/", "/links/12"),
+        ("/auth/google/callback/?code=a&state=b", "/auth/google/callback?code=a&state=b"),
+        # Decoded, these paths are //evil.example/ and /\\evil.example/.
+        ("/%2F%2Fevil.example/", "/evil.example"),
+        ("/%5Cevil.example/", "/evil.example"),
+    ):
+        response = client.get(path)
+        assert response.status_code == 308, path
+        assert response.headers["location"] == target, path
+    # The API keeps its trailing slash.
+    assert client.get("/api/links/").status_code == 401
+
+
 def test_vercel_does_not_strip_slashes_the_api_needs():
     # Vercel's trailingSlash: false would redirect /api/links/ to /api/links, and
     # FastAPI would redirect it back, so the browser loops until the request fails.
