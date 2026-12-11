@@ -189,3 +189,32 @@ def test_signed_in_links_keep_analytics_and_deactivation(client):
     assert stats.json()["total_clicks"] == 2
     assert client.patch(f"/api/links/{link['id']}/deactivate", headers=auth).status_code == 200
     assert client.get(f"/{link['short_code']}").status_code == 404
+
+
+def test_link_list_and_stats_report_aggregates(client):
+    credentials = {"email": f"stats-{uuid4().hex}@example.com", "password": "linkline-test-password"}
+    assert client.post("/api/auth/register", json=credentials).status_code == 201
+    auth = {"Authorization": f"Bearer {client.post('/api/auth/login', json=credentials).json()['access_token']}"}
+    link = client.post("/api/links/", headers=auth, json=DESTINATION).json()
+    other = client.post("/api/links/", headers=auth, json=DESTINATION).json()
+    iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    for referer in ("https://www.linkedin.com/feed/", "https://www.linkedin.com/", None):
+        headers = {"User-Agent": iphone, **({"Referer": referer} if referer else {})}
+        assert client.get(f"/{link['short_code']}", headers=headers).status_code == 302
+
+    listed = {entry["id"]: entry for entry in client.get("/api/links/", headers=auth).json()}
+    assert (listed[link["id"]]["click_count"], listed[link["id"]]["clicks_7d"]) == (3, 3)
+    assert listed[other["id"]]["click_count"] == 0
+
+    stats = client.get(f"/api/links/{link['id']}/stats?days=7", headers=auth).json()
+    assert (stats["total_clicks"], stats["clicks_in_range"], stats["clicks_previous"]) == (3, 3, 0)
+    assert len(stats["daily"]) == 7 and stats["daily"][-1]["clicks"] == 3
+    assert stats["referrers"] == [{"name": "linkedin.com", "clicks": 2}, {"name": "Direct", "clicks": 1}]
+    assert stats["devices"] == [{"name": "Mobile", "clicks": 3}]
+    assert stats["browsers"] == [{"name": "Safari", "clicks": 3}]
+    assert stats["clicks"][0]["device"] == "Mobile"
+    assert client.get(f"/api/links/{link['id']}/stats?days=400", headers=auth).status_code == 422
+
+    activity = client.get("/api/links/activity?days=30", headers=auth).json()
+    assert activity["days"] == 30 and len(activity["daily"]) == 30
+    assert activity["daily"][-1]["clicks"] == 3

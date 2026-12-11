@@ -37,5 +37,6 @@ with sync_playwright() as playwright:
     analytics = page.get_by_role("link", name="Analytics")
     expect(analytics).to_have_attribute("href", re.compile(r"^/links/\d+$"))
     analytics.click()
-    expect(page.get_by_role("heading", name="Link analytics")).to_be_visible()
+    expect(page.get_by_role("heading", name="Clicks per day")).to_be_visible()
+    expect(page.get_by_role("heading", name="Sources")).to_be_visible()
     browser.close()

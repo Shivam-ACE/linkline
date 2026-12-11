@@ -8,10 +8,13 @@ export function icon(name) {
   return '<span class="icon icon-' + name + '" aria-hidden="true"></span>';
 }
 
-export function formatDate(value, showTime = false) {
+export function parseTimestamp(value) {
   // The database timestamps are UTC and may arrive without an offset.
-  const timestamp = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : value + "Z";
-  const date = new Date(timestamp);
+  return new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : value + "Z");
+}
+
+export function formatDate(value, showTime = false) {
+  const date = parseTimestamp(value);
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -78,4 +81,29 @@ export function setBusy(button, busy, label = "Working…") {
     button.removeAttribute("aria-busy");
   }
   button.disabled = false;
+}
+
+const relativeUnits = [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]];
+
+export function relativeTime(value) {
+  const date = parseTimestamp(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const seconds = (date.getTime() - Date.now()) / 1000;
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  for (const [unit, size] of relativeUnits) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  }
+  return "just now";
+}
+
+export function destinationHost(value) {
+  try {
+    return new URL(value).hostname.replace(/^www\./, "");
+  } catch {
+    return value;
+  }
+}
+
+export function formatCount(value) {
+  return new Intl.NumberFormat(undefined, value >= 10000 ? { notation: "compact", maximumFractionDigits: 1 } : {}).format(value);
 }

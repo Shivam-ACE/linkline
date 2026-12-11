@@ -39,3 +39,9 @@ export async function request(path, { method = "GET", token, body, signal } = {}
 export function shortUrl(code) {
   return `${SHORT_LINK_BASE_URL.replace(/\/+$/, "")}/${encodeURIComponent(code)}`;
 }
+
+// The short link without its scheme, for display: "lnk.example/abc".
+export function displayShortUrl(code) {
+  const url = new URL(shortUrl(code));
+  return url.host + url.pathname;
+}
