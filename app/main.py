@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
@@ -59,6 +59,16 @@ if (FRONTEND_DIR / "index.html").is_file():
         app.add_api_route(page, index_page, methods=["GET", "HEAD"], include_in_schema=False)
     app.add_api_route("/config.js", config_script, methods=["GET", "HEAD"], include_in_schema=False)
     app.mount("/src", StaticFiles(directory=FRONTEND_DIR / "src"), name="frontend")
+
+@app.api_route("/{path:path}/", methods=["GET", "HEAD"], include_in_schema=False)
+def strip_trailing_slash(path: str, request: Request):
+    # Pages and short links have no trailing slash, so send /login/ to /login. API
+    # routes are registered first and keep theirs. Strip leading slashes and
+    # backslashes so a path like //evil.example/ stays on this site.
+    target = "/" + path.lstrip("/\\").rstrip("/")
+    if request.url.query:
+        target += "?" + request.url.query
+    return RedirectResponse(target, status_code=308)
 
 # Registered last: short codes match any single path segment.
 app.include_router(redirect_routes)

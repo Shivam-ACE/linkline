@@ -1,6 +1,7 @@
 import json
 import os
 from ipaddress import IPv6Address
+from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -108,6 +109,32 @@ def test_app_pages_and_short_links_share_the_root(client):
     assert client.get("/src/app.js").status_code == 200
     assert client.get("/api/docs").status_code == 200
     assert client.get("/zzzzzzzz").status_code == 404
+
+
+def test_trailing_slashes_redirect_to_the_page_without_one(client):
+    for path, target in (
+        ("/login/", "/login"),
+        ("/dashboard//", "/dashboard"),
+        ("/links/12/", "/links/12"),
+        ("/auth/google/callback/?code=a&state=b", "/auth/google/callback?code=a&state=b"),
+        # Decoded, these paths are //evil.example/ and /\\evil.example/.
+        ("/%2F%2Fevil.example/", "/evil.example"),
+        ("/%5Cevil.example/", "/evil.example"),
+    ):
+        response = client.get(path)
+        assert response.status_code == 308, path
+        assert response.headers["location"] == target, path
+    # The API keeps its trailing slash.
+    assert client.get("/api/links/").status_code == 401
+
+
+def test_vercel_does_not_strip_slashes_the_api_needs():
+    # Vercel's trailingSlash: false would redirect /api/links/ to /api/links, and
+    # FastAPI would redirect it back, so the browser loops until the request fails.
+    config = json.loads((Path(__file__).resolve().parents[1] / "vercel.json").read_text())
+    slash_routes = [path for path in app.openapi()["paths"] if path.startswith("/api/") and path.endswith("/")]
+    assert slash_routes, "expected the link collection route to keep its trailing slash"
+    assert config.get("trailingSlash") is not False
 
 
 def test_render_client_ip_mode_requires_ingress_header(client, monkeypatch):
